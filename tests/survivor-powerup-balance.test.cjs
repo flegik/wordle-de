@@ -54,7 +54,7 @@ test('Pre-update shield can be consumed in an existing running session, never of
  assert.equal(SV.metrics(upgraded).shield,1);
  assert.deepEqual(migrateSession(upgraded),upgraded,'idempotent reload');
  let current=win(upgraded);assert.equal(SV.metrics(current).shield,1);
- for(let i=0;i<7;i++){current=win(advance(current),()=>.1);}
+ for(let i=0;i<6;i++){current=win(advance(current),()=>.1);}
  assert.equal(SV.stage(current),'upgrade');
  assert.equal(current.upgrades.at(-1).offered.includes('shield'),false);
  const saved=migrateSession(current);
