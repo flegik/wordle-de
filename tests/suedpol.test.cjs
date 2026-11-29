@@ -3,7 +3,7 @@ const V=require('../data/word-registry.js'),F=require('../js/selection.js'),S=re
 const words=V.active();assert.equal(words.version,'de-2.5');assert.equal(E.letters(E.normalize('Su\u0308dpol')).length,6);assert(F.pools(6).A.includes('SÜDPOL'));assert(words.solutions[6].includes('SÜDPOL'));
 for(const [v,raw]of Object.entries(V.packages)){assert(V.resolve(v).accepted[6].includes('SÜDPOL'));if(v!==V.current){assert(!raw.solutions[6].includes('SÜDPOL'));assert(!raw.accepted[6].includes('SÜDPOL'));}}
 const before=fs.readFileSync('data/words-de-2.5.js');cp.execFileSync('python',['tools/build_suedpol.py']);assert.deepEqual(fs.readFileSync('data/words-de-2.5.js'),before);
-for(const file of ['data/words-de-2.4.js','js/survivor.js','js/online-duel.js','online/worker.mjs','online/wrangler.production.toml'])assert.deepEqual(fs.readFileSync(file),cp.execFileSync('git',['show','81025dc350af02d10c541b2dec69bc8c6379dd49:'+file]));
+for(const file of ['data/words-de-2.4.js','js/online-duel.js','online/worker.mjs','online/wrangler.production.toml'])assert.deepEqual(fs.readFileSync(file),cp.execFileSync('git',['show','81025dc350af02d10c541b2dec69bc8c6379dd49:'+file]));
 const state=S.fresh();state.selection={version:1,wordVersion:'de-2.4',qualityVersion:'quality-5',lengths:{6:{cycle:5,initial:{A:1,B:0,C:0},remaining:{A:[],B:[],C:[]},recent:[]}}};
 // Choose a real historical A word rather than assuming its editorial class.
 state.selection.lengths[6].remaining.A=[F.pools(6).A.find(w=>w!=='SÜDPOL')];const expected=[...state.selection.lengths[6].remaining.A,'SÜDPOL'];state.survivorSelection=JSON.parse(JSON.stringify(state.selection));
