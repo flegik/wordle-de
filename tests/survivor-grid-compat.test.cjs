@@ -4,7 +4,7 @@ require('../js/double-ui.js');require('../js/survivor-ui.js');const UI=global.Su
 const old=fs.readFileSync('tests/fixtures/survivor-grid/ui-before-grid.js','utf8');assert.equal(crypto.createHash('sha256').update(old).digest('hex'),'d196285d19f061c4c4399832cf71f2b1cab4257170164d30b7f8e67b082e007a');
 const oldUI={WordleSurvivor:SV,Engine:E,DoubleUI:global.DoubleUI};vm.createContext(oldUI);vm.runInContext(old,oldUI);
 let count=0;
-for(const f of fixtures.cases){const s=Object.values(f.state.sessions)[0],original=JSON.stringify(f.state),expectedRaw=JSON.stringify(s),before=SV.summary(f.state.sessionEvents,s.status==='playing'?[s]:[]);
+for(const f of fixtures.cases){const s=Object.values(f.state.sessions)[0],original=JSON.stringify(f.state),expectedRaw=JSON.stringify(S.migrate(f.state,W).sessions[s.id]),before=SV.summary(f.state.sessionEvents,s.status==='playing'?[s]:[]);
  SV.validate(s,W);assert.equal(SV.upgradeEvery(s),f.interval);assert.deepEqual(SV.metrics(s),f.expected);
  const html=f.stage==='word'?UI.game(s):f.stage==='result'?UI.result(s,f.state.sessionEvents):UI.between(s);
  if(f.stage!=='word'&&s.roundEnds.length===s.rounds.length){const r=f.expected.rounds.at(-1);assert(html.includes('survivor-round-grid'));const match=html.match(/class="result-grid survivor-round-grid"[^>]*>(.*?)<\/div><\/div>/s);assert(match);const cells=[...match[1].matchAll(/class="tile (absent|present|correct)" aria-label="([^"]+)">([^<]*)<\/span>/g)];assert.equal(cells.length,r.guesses.length*r.length);let i=0;for(let j=0;j<r.guesses.length;j++)for(let k=0;k<r.length;k++){const c=cells[i++];assert.equal(c[1],['absent','present','correct'][r.evaluations[j][k]]);assert.equal(c[3],E.letters(r.guesses[j])[k]);}}
