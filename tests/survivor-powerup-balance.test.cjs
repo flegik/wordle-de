@@ -29,18 +29,30 @@ test('New sessions keep 7-win milestones but never offer another shield',()=>{
  assert.equal(run.upgrades[0].offered.includes('heal'),false);
 });
 
-test('One in three means chance of seeing heal, not chance of a failed heal',()=>{
+test('Healing is offered at every eligible upgrade, independent of random rolls',()=>{
  const base=advance(lose(fresh()));assert.equal(SV.metrics(base).hearts,2);
- for(const [roll,offered] of [[0,true],[1/3-1e-8,true],[1/3,false],[.99,false]]){
+ for(const roll of [0,1/3-1e-8,1/3,.99]){
   const s=winsToMilestone(base,()=>roll);
-  assert.equal(s.upgrades.at(-1).offered.includes('heal'),offered,'RNG='+roll);
+  assert.deepEqual(new Set(s.upgrades.at(-1).offered),new Set(['extra','hint','heal']),'RNG='+roll);
   assert.equal(s.upgrades.at(-1).offered.includes('shield'),false);
-  assert.equal(s.upgrades.at(-1).offered.length,offered?3:2);
-  if(offered){
-   const healed=SV.chooseUpgrade(s,'heal',s.rounds.length,W);
-   assert.equal(SV.metrics(healed).hearts,3);
-  }else assert.throws(()=>SV.chooseUpgrade(s,'heal',s.rounds.length,W));
+  const healed=SV.chooseUpgrade(s,'heal',s.rounds.length,W);
+  assert.equal(SV.metrics(healed).hearts,3);
  }
+});
+test('Existing active runs with a pending 1/3-era offer receive healing without losing progress',()=>{
+ const base=advance(lose(fresh('pending-one-third')));
+ const pending=winsToMilestone(base,()=>.9);
+ const previous=clone(pending);
+ previous.upgrades.at(-1).offered=previous.upgrades.at(-1).offered.filter(x=>x!=='heal');
+ SV.validate(previous,W); // Valid earlier persisted 1/3-era offer.
+ const restored=migrateSession(previous);
+ assert.deepEqual(new Set(restored.upgrades.at(-1).offered),new Set(['extra','hint','heal']));
+ for(const key of ['id','started','status','wordVersion','survivorVersion','rounds','roundEnds','attempts','input'])
+  assert.deepEqual(restored[key],previous[key],key+' changed');
+ assert.deepEqual(SV.metrics(restored),SV.metrics(previous),'health, score, charges and played words changed');
+ assert.deepEqual(migrateSession(restored),restored,'must not add healing twice');
+ const healed=SV.chooseUpgrade(restored,'heal',restored.rounds.length,W);
+ assert.equal(SV.metrics(healed).hearts,3);
 });
 
 test('Pre-update shield can be consumed in an existing running session, never offered again',()=>{

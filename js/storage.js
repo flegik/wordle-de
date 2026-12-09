@@ -63,8 +63,17 @@ function migrate(input,words){
   // selected shields, hearts, attempts, scores, and checkpoint indices stay untouched.
   // A pending upgrade from an old client remains its original offer.
   for(const session of Object.values(state.sessions)){
-   if(session.mode==='survivor'&&session.status==='playing'&&session.upgradePolicyStartRound===undefined)
+   if(session.mode!=='survivor'||session.status!=='playing')continue;
+   if(session.upgradePolicyStartRound===undefined)
     session.upgradePolicyStartRound=session.rounds.length+1;
+   // An open offer from the previous 1/3 policy can gain a healing choice
+   // immediately. Finished checkpoints and historical unpicked shield offers
+   // remain unchanged; no attempts, hearts or applied effects are rewritten.
+   const pending=session.upgrades.at(-1);
+   if(pending?.picked===null&&pending.afterRound===session.rounds.length&&
+      pending.afterRound>=session.upgradePolicyStartRound&&
+      !pending.offered.includes('heal')&&SV.metrics(session).hearts<SV.MAX_HEARTS)
+    pending.offered.push('heal');
   }
   state.selection=F.prepare(state);if(state.survivorSelection){state.survivorSelection=F.prepare({selection:state.survivorSelection});for(const b of Object.values(state.survivorSelection.lengths)){b.initial.C=0;b.remaining.C=[];}}}validate(state,words);return state;
 }
