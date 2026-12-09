@@ -4,7 +4,7 @@
 'use strict';
 const V=root.WordRegistry||(typeof require==='function'?require('../data/word-registry.js'):null),E=root.Engine||(typeof require==='function'?require('./engine.js'):null),G=root.Sessions||(typeof require==='function'?require('./sessions.js'):null);
 const UPGRADE_INTERVAL=7,upgradeEvery=s=>s.survivorVersion===1?3:s.survivorVersion===2?5:UPGRADE_INTERVAL;
-const MAX_HEARTS=3,HEAL_CHANCE=1/3,UPGRADES=Object.freeze({heal:{name:'Heilung',icon:'♥',description:'Ein verlorenes Herz zurück. Maximum: 3.'},shield:{name:'Schutzschild',icon:'◈',description:'Verhindert den nächsten Herzverlust. Ein Schild gleichzeitig.'},extra:{name:'Extra Versuch',icon:'+1',description:'Ein zusätzlicher Versuch bei den nächsten 3 Rätseln. Restladungen werden addiert.'},hint:{name:'Start-Hinweis',icon:'✦',description:'Eine korrekte Position bei den nächsten 2 Rätseln. Restladungen werden addiert.'}});
+const MAX_HEARTS=3,UPGRADES=Object.freeze({heal:{name:'Heilung',icon:'♥',description:'Ein verlorenes Herz zurück. Maximum: 3.'},shield:{name:'Schutzschild',icon:'◈',description:'Verhindert den nächsten Herzverlust. Ein Schild gleichzeitig.'},extra:{name:'Extra Versuch',icon:'+1',description:'Ein zusätzlicher Versuch bei den nächsten 3 Rätseln. Restladungen werden addiert.'},hint:{name:'Start-Hinweis',icon:'✦',description:'Eine korrekte Position bei den nächsten 2 Rätseln. Restladungen werden addiert.'}});
 const clone=v=>JSON.parse(JSON.stringify(v)),int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,normalLimit=n=>n<6?6:7;
 function fail(){throw Error('Ungültiger Survivor-Spielstand.');}
 function random(rng){const v=rng();if(!Number.isFinite(v)||v<0||v>=1)throw Error('Ungültige Zufallsquelle.');return v;}
@@ -15,8 +15,9 @@ function balancedAfter(s,round){return s.upgradePolicyStartRound!==undefined&&ro
 function eligible(m,balanced=false){return balanced?['extra','hint']:Object.keys(UPGRADES).filter(id=>id==='heal'?m.hearts<MAX_HEARTS:id==='shield'?!m.shield:true);}
 function offer(m,rng,balanced=false){
  const ids=eligible(m,balanced);
- // Exactly one roll per checkpoint with missing health. No healing roll at full health.
- if(balanced&&m.hearts<MAX_HEARTS&&random(rng)<HEAL_CHANCE)ids.push('heal');
+ // New checkpoints always offer healing whenever one or more hearts are missing.
+ // RNG only determines the order of the offered upgrades, never whether heal exists.
+ if(balanced&&m.hearts<MAX_HEARTS)ids.push('heal');
  for(let i=ids.length-1;i>0;i--){const j=Math.floor(random(rng)*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
  return ids.slice(0,3);
 }
@@ -79,5 +80,5 @@ function validateEvent(e,words){G.validateEvent(e,words);if(e.mode!=='survivor'|
 function colors(s){const r=active(s),out={};r.guesses.forEach((w,j)=>E.letters(w).forEach((c,i)=>out[c]=Math.max(out[c]??0,r.evaluations[j][i])));if(r.hintIndex!==undefined)out[E.letters(r.target)[r.hintIndex]]=2;return out;}
 function summary(events,running=[]){const rows=events.filter(e=>e.mode==='survivor'),ids=new Set(rows.map(e=>e.id));return {played:rows.length+running.filter(s=>s.status==='playing'&&!ids.has(s.id)).length,finished:rows.length,abandoned:rows.filter(e=>e.status==='abandoned').length,highscore:rows.reduce((n,e)=>Math.max(n,e.score),0),bestSolved:rows.reduce((n,e)=>Math.max(n,e.solved),0),solved:rows.reduce((n,e)=>n+e.solved,0),attempts:rows.reduce((n,e)=>n+e.attempts,0)};}
 function share(s){const m=metrics(s);return `WORDLE DE – SURVIVOR 🌿\n${s.status==='abandoned'?'Run beendet':'Game Over'}\n🏆 ${m.score.toLocaleString('de-DE')} Punkte\n✅ ${m.solved} Wörter gelöst\n${m.lost} Rätsel verloren · ${m.attempts} Rateversuche\n✦ ${m.upgradesChosen} Upgrades gewählt`;}
-const api={UPGRADE_INTERVAL,upgradeEvery,HEAL_CHANCE,MAX_HEARTS,UPGRADES,normalLimit,chooseLength,points,eligible,create,validate,metrics,active,stage,error,submit,chooseUpgrade,advance,abandon,result,validateEvent,colors,summary,share};root.WordleSurvivor=api;if(typeof module!=='undefined')module.exports=api;
+const api={UPGRADE_INTERVAL,upgradeEvery,MAX_HEARTS,UPGRADES,normalLimit,chooseLength,points,eligible,create,validate,metrics,active,stage,error,submit,chooseUpgrade,advance,abandon,result,validateEvent,colors,summary,share};root.WordleSurvivor=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
