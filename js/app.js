@@ -77,9 +77,7 @@ function runningSurvivor(){return Object.values(state.sessions).find(s=>s.mode==
 function openSurvivor(){if(locked)return;mode='survivor';view='survivor-start';render();}
 function survivorWord(s){const dict=s?V.resolve(s.wordVersion):W,n=SV.chooseLength(s?SV.metrics(s).solved:0);
  if(dict.version===V.current){const d=F.draw({selection:state.survivorSelection,bags:{},last:{}},n,'survivor');state.survivorSelection=d.selection;return {length:n,target:d.target};}
- // Historical sessions remain pinned even after a later dictionary activation.
- const used=new Set(s.rounds.filter(r=>r.length===n).map(r=>r.target)),curated=dict.solutions[n].filter(w=>['A','B'].includes(globalThis.WordQuality?.classes[w])),pool=curated.length?curated:dict.solutions[n],available=pool.filter(w=>!used.has(w)),candidates=available.length?available:pool.filter(w=>w!==s.rounds.at(-1).target);
- return {length:n,target:candidates[Math.floor(Math.random()*candidates.length)]};
+ return {length:n,target:F.historicalTarget(s,n)};
 }
 function launchSurvivor(){if(locked||modal.open)return;if(runningSurvivor())return resumeSurvivor();const config=survivorWord(),id=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);const s=SV.create({id,started:Date.now(),...config},W);state.sessions[id]=s;survivorId=id;mode='survivor';view='game';save();render();}
 function resumeSurvivor(){const s=runningSurvivor();if(!s)return openSurvivor();survivorId=s.id;mode='survivor';view='game';render();}
@@ -196,7 +194,11 @@ function followSpeedRow(){
 }
 function speedGame(){return state.sessions[speedId];}
 function runningSpeed(){return Object.values(state.sessions).find(s=>s.mode==='speedrun'&&s.speedrunVersion===1&&s.status==='playing');}
-function speedChoice(){const length=R.chooseLength();return {length,target:draw(length,'speedrun')};}
+function speedChoice(session){
+ const length=R.chooseLength();
+ const target=session&&session.wordVersion!==V.current?F.historicalTarget(session,length):draw(length,'speedrun');
+ return {length,target};
+}
 function openSpeed(){if(locked||modal.open)return;mode='speedrun';view='speed-start';render();}
 function launchSpeed(){
  if(locked||modal.open)return;
@@ -231,7 +233,7 @@ function speedInput(k){
  const r=R.active(s);
  if(k==='Enter'){
   const err=R.error(s,s.input,W);if(err)return speedInvalid(err);
-  locked=true;const old=r.id,next=R.submit(s,s.input,s.activeMs,Date.now(),W,speedChoice);
+  locked=true;const old=r.id,next=R.submit(s,s.input,s.activeMs,Date.now(),W,()=>speedChoice(s));
   storeSession(next);const changed=R.active(next).id!==old;
   if(changed){const end=next.roundEnds.at(-1);speedFeedback=end.reason==='won'?`+${R.POINTS[r.length]} Punkte · ${r.target} gelöst!`:`Das Wort war ${r.target} · weiter geht’s!`;beep(end.reason==='won');}
   // Show the evaluated row briefly, then the already persisted next word.
@@ -246,7 +248,7 @@ function speedInput(k){
 function skipSpeed(){
  if(locked||!speedClock.running||modal.open)return;if(document.visibilityState==='hidden'){pauseSpeed();return;}
  const s=checkpointSpeed();if(!s)return;locked=true;
- const next=R.skip(s,s.activeMs,Date.now(),W,speedChoice);storeSession(next);
+ const next=R.skip(s,s.activeMs,Date.now(),W,()=>speedChoice(s));storeSession(next);
  if(next.status!=='playing'){speedClock.stop();locked=false;view='result';render();return;}
  speedFeedback='Übersprungen · −10 Sekunden';render();clearTimeout(roundTimer);roundTimer=setTimeout(()=>{locked=false;},180);
 }
