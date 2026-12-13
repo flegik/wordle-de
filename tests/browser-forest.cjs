@@ -43,6 +43,8 @@ const server=http.createServer((req,res)=>{
     await page.setViewportSize({width,height});
     const box=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,...['.keyboard','.tile','.key'].map((s,i)=>Math.round(document.querySelector(s).getBoundingClientRect()[['bottom','width','height'][i]]))]);
     assert(box[0]===0&&box[1]<=height+1&&box[2]>=32&&box[3]>=31,JSON.stringify({scale,width,box}));
+    const tile=await page.locator('.tile').first().boundingBox();
+    assert(Math.abs(tile.width-tile.height)<1);
     await screenshot('scaled-'+scale+'-'+width);
    }
    await page.setViewportSize({width:390,height:844});
@@ -114,6 +116,35 @@ const server=http.createServer((req,res)=>{
   await action('all-modes');
   await page.locator('.forest-catalog [data-mode="tower"]').tap();
   await page.locator('[data-action="tower-launch"]').waitFor();
+  // Check real 4–7 letter grids, including the width-limited phone layout.
+  for(const n of [4,5,6,7]){
+   const previous=new Map();
+   for(const scale of [85,100,110]){
+    await page.evaluate(value=>{
+     localStorage.removeItem('wordle-de:v2');
+     localStorage.setItem('wordle-de:ui-scale',String(value));
+    },scale);
+    await page.reload();
+    await action('classic');
+    await page.locator('[data-action="length"][data-n="'+n+'"]').tap();
+    await action('launch-classic');
+    await page.locator('.board-wrap').waitFor();
+    for(const [width,height] of [[320,568],[390,844]]){
+     await page.setViewportSize({width,height});
+     const dims=await page.evaluate(()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect();
+      const tile=rect('.tile'),board=rect('.board'),keys=rect('.keyboard');
+      return [tile.width,tile.height,board.left,board.right,board.bottom,keys.top,keys.bottom].map(Math.round);
+     });
+     const [w,h,left,right,bottom,top,end]=dims;
+     const context=JSON.stringify({n,scale,width,dims});
+     assert(Math.abs(w-h)<=1&&w>=25&&w>(previous.get(width)||0),context);
+     assert(left>=0&&right<=width&&bottom<=top&&end<=height+1,context);
+     previous.set(width,w);
+    }
+    await page.setViewportSize({width:390,height:844});
+   }
+  }
   assert.deepEqual(errors,[]);
   console.log('Offline reload, mobile puzzle, keyboard, home, designs and navigation passed.');
  }finally{await browser?.close();server.close();}

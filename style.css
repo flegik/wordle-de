@@ -238,3 +238,59 @@ body[data-design="2"] .tile:not(.correct,.present,.absent),.skin[data-index="2"]
 .swatch {display:flex;gap:3px;padding:13px 6px;border-radius:8px;background:hsl(var(--hue) var(--sat) 13%)}
 .swatch i {width:clamp(10px,3.4vw,15px);aspect-ratio:1;border:1px solid hsl(var(--hue) 36% 72%);border-radius:calc(var(--round)*.35);background:hsl(var(--hue) var(--sat) 22%)}
 @media(max-width:390px){.skin {gap:7px;padding:9px 6px}.swatch i {width:9px}.skin strong {font-size:13px}}
+
+
+/* A percentage alone cancels zoom on narrow screens. Cap each grid at
+   the unscaled content width, then let app zoom scale it exactly once. */
+#app {--board-room:calc(100vw - 40px);--board-bleed:clamp(0px,(var(--ui-scale) - 1)*100px,10px)}
+@media(max-width:350px){#app {--board-room:calc(100vw - 20px);--board-bleed:clamp(0px,(var(--ui-scale) - 1)*40px,4px)}}
+@media(orientation:portrait){
+ :is(.board-wrap,.puzzle-zone,.survivor-history,.theme-history,.tower-history,.speed-board-wrap) {
+  margin-inline:calc(-1 * var(--board-bleed));
+ }
+}
+#app :is(.board,.result-grid) {
+ max-inline-size:min(var(--board-room),var(--board-limit,350px),100%);
+ min-inline-size:0;
+ margin-inline:auto;
+}
+#app :is(.board,.result-grid) .row {grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+#app :is(.board,.result-grid) .tile {
+ min-width:0;min-height:0;max-height:none;width:100%;aspect-ratio:1;line-height:1;
+}
+.result-grid {--board-limit:min(400px,var(--n)*62px - 5px)}
+.survivor-round-grid {--board-limit:330px}
+.speed-game .board {--board-limit:calc(var(--n)*48px - 4px)}
+@media(max-height:650px){
+ .speed-game .board,.theme-history .board {--board-limit:calc(var(--n)*38px - 4px)}
+}
+@media(max-height:450px){
+ .speed-game .board,.theme-history .board {--board-limit:calc(var(--n)*32px - 4px)}
+}
+/* Reserve the actual keyboard and header height. Keep a readable minimum
+   on very short windows, where the classic screen can scroll. */
+@supports (width:1cqh) {
+ .deduction,.game:has(.board-wrap) {height:calc(var(--screen) - max(20px,var(--safe-top)) - max(18px,var(--safe-bottom)))}
+ .board-wrap,.puzzle-zone {container-type:size}
+ .board-wrap {min-height:218px;--space:6px;--board-budget:max(214px,100dvh - 398px)}
+ .board-wrap .board {
+  --board-limit:min(350px,calc((min(100cqh,var(--board-budget)) + var(--space)) / var(--rows) * var(--n) - var(--space)));
+ }
+ @media(max-height:740px){.board-wrap {--space:4px;--board-budget:max(214px,100dvh - 350px)}}
+ @media(max-height:660px){.board-wrap {--board-budget:max(214px,100dvh - 330px)}}
+ .deduction .puzzle-zone {grid-template-columns:minmax(0,1fr)}
+ .deduction.playing .puzzle-zone {padding-block:max(4px,12px - var(--board-bleed))}
+ .deduction .board {
+  width:100%;--board-limit:min(360px,100dvh - 382px,100cqh - 8px);
+ }
+ @media(max-height:700px){
+  .deduction.playing .puzzle-zone {padding-block:4px}
+  .puzzle-zone {min-height:210px}
+  .deduction .board {--board-limit:min(360px,max(190px,100dvh - 348px),100cqh - 8px)}
+ }
+ @media(orientation:landscape) and (max-height:520px) and (min-width:560px){
+  .deduction {height:calc(var(--screen) - 16px)}
+  .puzzle-zone {min-height:0}
+  .deduction .board {--board-limit:min(360px,max(178px,100dvh - 114px),100cqh - 8px)}
+ }
+}
