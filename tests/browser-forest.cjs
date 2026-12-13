@@ -25,6 +25,35 @@ const server=http.createServer((req,res)=>{
   await page.goto(origin);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await screenshot('home');
+  await action('settings');
+  for(const [scale,actionName] of [[85,'scale-down'],[110,'scale-up'],[100,'scale-reset']]){
+   const step=page.locator('[data-action="'+actionName+'"]');
+   for(let i=0;i<5&&await step.isEnabled();i++)await step.tap();
+   assert(await step.isDisabled());
+   assert.equal(await page.locator('.scale-control output').innerText(),scale+' %');
+   await screenshot('scale-'+scale);
+   await page.reload();
+   await page.locator('.forest-home').waitFor();
+   assert.equal(await page.evaluate(()=>document.body.style.getPropertyValue('--ui-scale')),String(scale/100));
+   await page.setViewportSize({width:320,height:568});
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'home width at '+scale);
+   await screenshot('start-'+scale);
+   await page.locator('.forest-home [data-mode="deduction"]').tap();
+   for(const [width,height] of [[320,568],[360,640],[375,705],[390,844],[568,320],[812,375],[1280,800]]){
+    await page.setViewportSize({width,height});
+    const box=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,...['.keyboard','.tile','.key'].map((s,i)=>Math.round(document.querySelector(s).getBoundingClientRect()[['bottom','width','height'][i]]))]);
+    assert(box[0]===0&&box[1]<=height+1&&box[2]>=32&&box[3]>=31,JSON.stringify({scale,width,box}));
+    await screenshot('scaled-'+scale+'-'+width);
+   }
+   await page.setViewportSize({width:390,height:844});
+   await action('home');
+   await page.locator('.forest-play').tap();
+   const keyboard=await page.locator('.keyboard').boundingBox();
+   assert(keyboard.y+keyboard.height<=845);
+   await action('home');
+   await action('settings');
+  }
+  await action('home');
   await page.locator('.forest-home [data-mode="deduction"]').tap();
   assert.equal(await page.locator('.deduction .tile').count(),25);
   await screenshot('puzzle');
@@ -56,7 +85,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('.deduction.playing').waitFor();
   assert.notEqual((await current()).deduction.target,answer);
   await action('home');
-  await action('survivor-launch');
+  await page.locator('.forest-play').tap();
   await action('home');
   await action('settings');
   assert.equal(await page.locator('.skin:disabled').count(),3);
