@@ -10,6 +10,8 @@ const R=root.WordleSpeedrun||(typeof require==='function'?require('./speedrun.js
 const H=root.WordleTheme||(typeof require==='function'?require('./theme.js'):null);
 const J=root.WordleDuel||(typeof require==='function'?require('./duel.js'):null);
 const SV=root.WordleSurvivor||(typeof require==='function'?require('./survivor.js'):null);
+const deduction=root.Deduction||(typeof require==='function'?require('./deduction'):null);
+const designs=root.ForestDesigns||(typeof require==='function'?require('./designs'):null);
 const sessionResult=(session,date)=>session.mode==='survivor'?SV.result(session,date):session.mode==='double'?D.result(session,date):session.mode==='duel'&&J.hasContract(session)?J.result(session,date):session.mode==='theme'&&H.hasContract(session)?H.result(session,date):session.mode==='tower'?T.result(session,date):session.mode==='speedrun'&&R.hasContract(session)?R.result(session,date):G.result(session,date);
 const P=root.WordReports||(typeof require==='function'?require('./reports.js'):null);
 const Y=root.WordleSync||(typeof require==='function'?require('./sync.js'):null);
@@ -48,6 +50,9 @@ function validate(state,words){
     throw Error('Widersprüchliches Session-Ergebnis.');
   }
  }
+ deduction.validate(state.deduction);
+ if(state.survivorDesign!==undefined&&!designs.allowed(state,state.survivorDesign))
+  throw Error('Dieses Survivor-Design ist nicht freigeschaltet.');
  return state;
 }
 function migrate(input,words){
