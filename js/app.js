@@ -7,6 +7,44 @@ let historicalRound=null,resultIndex=0,imageURL=null,imageGeneration=0;
 let state=S.fresh(),view='home',mode='classic',length=5,locked=false,filterMode='all',filterLength='all',memoryOnly=false,toastTimer,roundTimer,pendingUpdate,doubleId=null,towerId=null,swipeStart=null,speedId=null,speedFeedback='',lastSpeedCheckpoint=0,themeId=null,themeCategory='animals',themeLength=5,filterTheme='all',filterThemeLength='all',duelId=null,duelChallenge=null,duelCreated=false,duelLength=5,filterDoubleLength='all',survivorId=null,filterDuel='all',duelComparison=null;
 const accepted=Object.fromEntries(Object.entries(W.accepted).map(([n,v])=>[n,new Set(v)]));
 let browserStorage;try{browserStorage=globalThis.localStorage;}catch{}
+// Device preference only. Restoring a run must not change this screen's size.
+const scaleKey='wordle-de:ui-scale',scaleSteps=[85,90,95,100,105,110];
+let uiScale=100;
+try{
+ const saved=Number(browserStorage?.getItem(scaleKey));
+ if(scaleSteps.includes(saved))uiScale=saved;
+}catch{}
+function applyScale(){
+ document.body.style.setProperty?.('--ui-scale',String(uiScale/100));
+}
+applyScale();
+function scaleControl(){
+ return `<section class="scale-control" aria-labelledby="scale-title">
+  <div><strong id="scale-title">UI-Größe</strong>
+   <button data-action="scale-reset" ${uiScale===100?'disabled':''}>Standard</button>
+  </div>
+  <div class="scale-steps">
+   <button data-action="scale-down" aria-label="Oberfläche verkleinern" ${uiScale===scaleSteps[0]?'disabled':''}>−</button>
+   <output aria-live="polite">${uiScale} %</output>
+   <button data-action="scale-up" aria-label="Oberfläche vergrößern" ${uiScale===scaleSteps.at(-1)?'disabled':''}>+</button>
+  </div>
+ </section>`;
+}
+function changeScale(action){
+ const index=scaleSteps.indexOf(uiScale);
+ const next=action==='scale-reset'?100:scaleSteps[index+(action==='scale-up'?1:-1)];
+ if(!next||next===uiScale)return;
+ uiScale=next;
+ applyScale();
+ const control=app.querySelector('.scale-control');
+ control.querySelector('output').textContent=uiScale+' %';
+ control.querySelector('[data-action="scale-down"]').disabled=uiScale===scaleSteps[0];
+ control.querySelector('[data-action="scale-up"]').disabled=uiScale===scaleSteps.at(-1);
+ control.querySelector('[data-action="scale-reset"]').disabled=uiScale===100;
+ try{
+  browserStorage.setItem(scaleKey,String(uiScale));
+ }catch{toast('UI-Größe gilt nur bis zum nächsten Start.');}
+}
 const loaded=S.load(browserStorage,W);state=loaded.state;memoryOnly=loaded.readOnly;
 let protectedRaw=loaded.readOnly?loaded.raw:null,expectedV2;try{expectedV2=browserStorage.getItem(KEY);}catch{}
 if(loaded.readOnly)setTimeout(()=>toast(loaded.error+' Vorhandene Daten bleiben geschützt; beide Backups sichern.'),400);
@@ -92,7 +130,7 @@ else if(view==='choose'){app.innerHTML=`<header>${back}<span class="eyebrow">KLA
 else if(view==='game')renderGame();
 else if(view==='result')renderResult();
 else if(view==='stats')renderStats(back);
-else if(view==='settings'){app.innerHTML=`<header>${back}<strong>Einstellungen</strong><span></span></header><div class="panel"><h3>Dein Spielgefühl</h3>${[['light','Helles Design','Dunkel ist der Standard.'],['reduced','Animationen reduzieren','Deine Systemeinstellung wird ebenfalls beachtet.'],['sound','Sanfte Spielklänge','Lokal erzeugt, ohne Audiodownloads.'],['hard','Hard Mode','Grüne Positionen, gelbe Positionen und bekannte Buchstabenmengen sind bindend. Gilt ab der nächsten Runde.']].map(([k,title,desc])=>`<label class="setting"><span>${title}<small>${desc}</small></span><input type="checkbox" data-setting="${k}" ${state.settings[k]?'checked':''}></label>`).join('')}</div>${designs.gallery(state)}<div class="panel"><h3>Deine Daten</h3>${protectedRaw!==null?'<p class="danger">Speicherkonflikt oder ungültige Daten. Dein eigener Stand bleibt erhalten; Originaldaten werden nicht überschrieben.</p><button class="secondary" data-action="recover">↓ Geschützte Originaldaten sichern</button>':''}<button class="secondary" data-action="export">↓ Backup exportieren</button><button class="secondary" data-action="export-reports">Wortmeldungen exportieren</button><button class="secondary" data-action="import">↑ Backup importieren</button><button class="secondary danger" data-action="reset">Statistik zurücksetzen</button><p class="mini">Nur auf diesem Gerät und in diesem Browser gespeichert. Ein JSON-Backup sichert auch Runden und Wortpools.</p></div><div class="panel"><h3>Auf den Homescreen</h3><p>iPhone: in Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br>Android: Browsermenü → „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p><p class="mini" id="offline-status">${location.protocol==='file:'?'Dateimodus: Spielen möglich, PWA erfordert HTTPS oder localhost.':'Offline-Bereitschaft wird geprüft …'}</p>${pendingUpdate?'<button class="secondary" data-action="update">Update laden</button>':''}<p class="mini">WORDLE DE · Wortliste ${W.version}<br>${Object.values(W.solutions).flat().length.toLocaleString('de-DE')} Lösungen · ${Object.values(W.accepted).flat().length.toLocaleString('de-DE')} Eingaben</p></div>`;offlineStatus();}
+else if(view==='settings'){app.innerHTML=`<header>${back}<strong>Einstellungen</strong><span></span></header><div class="panel"><h3>Dein Spielgefühl</h3>${scaleControl()}${[['light','Helles Design','Dunkel ist der Standard.'],['reduced','Animationen reduzieren','Deine Systemeinstellung wird ebenfalls beachtet.'],['sound','Sanfte Spielklänge','Lokal erzeugt, ohne Audiodownloads.'],['hard','Hard Mode','Grüne Positionen, gelbe Positionen und bekannte Buchstabenmengen sind bindend. Gilt ab der nächsten Runde.']].map(([k,title,desc])=>`<label class="setting"><span>${title}<small>${desc}</small></span><input type="checkbox" data-setting="${k}" ${state.settings[k]?'checked':''}></label>`).join('')}</div>${designs.gallery(state)}<div class="panel"><h3>Deine Daten</h3>${protectedRaw!==null?'<p class="danger">Speicherkonflikt oder ungültige Daten. Dein eigener Stand bleibt erhalten; Originaldaten werden nicht überschrieben.</p><button class="secondary" data-action="recover">↓ Geschützte Originaldaten sichern</button>':''}<button class="secondary" data-action="export">↓ Backup exportieren</button><button class="secondary" data-action="export-reports">Wortmeldungen exportieren</button><button class="secondary" data-action="import">↑ Backup importieren</button><button class="secondary danger" data-action="reset">Statistik zurücksetzen</button><p class="mini">Nur auf diesem Gerät und in diesem Browser gespeichert. Ein JSON-Backup sichert auch Runden und Wortpools.</p></div><div class="panel"><h3>Auf den Homescreen</h3><p>iPhone: in Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br>Android: Browsermenü → „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p><p class="mini" id="offline-status">${location.protocol==='file:'?'Dateimodus: Spielen möglich, PWA erfordert HTTPS oder localhost.':'Offline-Bereitschaft wird geprüft …'}</p>${pendingUpdate?'<button class="secondary" data-action="update">Update laden</button>':''}<p class="mini">WORDLE DE · Wortliste ${W.version}<br>${Object.values(W.solutions).flat().length.toLocaleString('de-DE')} Lösungen · ${Object.values(W.accepted).flat().length.toLocaleString('de-DE')} Eingaben</p></div>`;offlineStatus();}
 }
 function renderGame(){const g=game(),colors={};g.guesses.forEach(w=>E.letters(w).forEach((c,i)=>colors[c]=Math.max(colors[c]||0,E.evaluate(w,g.target)[i])));const names=['absent','present','correct'];app.innerHTML=`<section class="game"><header><button class="icon-btn" data-action="home" aria-label="Runde pausieren">‹</button><div class="game-top"><strong>${g.length} Buchstaben ${g.hard?'· Hard':''}</strong><small>${{classic:'Klassisch',random:'Zufall',daily:'Tagesrätsel',streak:'Streak · Serie '+state.streak.current}[g.mode]} · Versuch ${Math.min(g.guesses.length+1,maxTries(g))}/${maxTries(g)}</small></div><button class="icon-btn" data-action="game-menu" aria-label="Spielmenü">⋯</button></header><div class="board-wrap"><div class="board" style="--n:${g.length}" role="group" aria-label="Wortraster">${Array.from({length:maxTries(g)},(_,row)=>{const guess=g.guesses[row],word=guess||((row===g.guesses.length)?g.input:''),r=guess?E.evaluate(guess,g.target):null;return `<div class="row" data-row="${row}">${Array.from({length:g.length},(_,i)=>`<div class="tile ${r?names[r[i]]:(word[i]?'filled':'')}" style="--i:${i}" aria-label="${word[i]||'Leer'}${r?', '+['grau','gelb','grün'][r[i]]:''}">${word[i]||''}</div>`).join('')}</div>`;}).join('')}</div></div><div class="hint">${g.status==='playing'?'Ä, Ö, Ü und ẞ zählen jeweils als ein Buchstabe.':g.status==='won'?'Wunderbar gelöst!':'Das Wort war '+g.target}</div>${U.keyboard(colors)}</section>`;}
 function renderResult(){const g=game(),win=g.status==='won',previous=E.summary(state.events.filter(e=>e.id!==g.id&&e.length===g.length&&e.mode===g.mode)),all=E.summary(state.events),dailyDone=g.mode==='daily';app.innerHTML=`<header><button class="icon-btn" data-action="home" aria-label="Zur Startseite">‹</button><span class="eyebrow">${dailyDone?g.date+' · UTC':'DEIN ERGEBNIS'}</span><button class="icon-btn" data-action="stats" aria-label="Statistiken">▥</button></header><section class="result"><div class="result-icon">${win?'🏆':'🌿'}</div><h1>${win?['Stark!','Wortgefühl!','Geschafft!'][g.guesses.length%3]:'Neues Wort, neues Glück.'}</h1><p>${win?`In ${g.guesses.length} von ${maxTries(g)} Versuchen gelöst.`:state.events.find(e=>e.id===g.id)?.abandoned?'Diese Runde wurde abgebrochen.':`Diesmal hat es nicht gereicht · ${g.guesses.length} Versuche.`}</p><div class="solution">${g.target}</div></section><div class="panel"><h3>Dein persönlicher Vergleich</h3><div class="compare"><span>Bisheriger Schnitt · ${g.length} Buchstaben</span><strong>${fmt(previous.avg)}</strong></div><div class="compare"><span>Dieses Wort</span><strong>${win?g.guesses.length:'Nicht gelöst'}</strong></div><p>${win&&previous.avg!==null?(g.guesses.length<previous.avg?'Besser als dein bisheriger Schnitt. Schön gespielt!':'Jedes Wort ist eine neue Herausforderung.'):'Dein nächster Wortmoment wartet schon.'}</p><div class="compare"><span>${g.mode==='streak'?'Streak-Serie':'Aktuelle Siegesserie'}</span><strong>${g.mode==='streak'?state.streak.current:all.current} 🔥</strong></div>${g.mode==='streak'?`<div class="compare"><span>Streak-Rekord</span><strong>${state.streak.best}</strong></div>`:''}</div><button class="primary wide" data-action="next">${dailyDone?'Zur Startseite':g.mode==='streak'&&win?'Serie fortsetzen':'Nächstes Wort'}</button><button class="secondary" data-action="share">↑ Ergebnis teilen</button>${dailyDone?`<p class="mini" id="countdown">Nächstes Tagesrätsel um 00:00 UTC.</p>`:''}`;updateCountdown();}
@@ -364,6 +402,7 @@ app.addEventListener('click',e=>{if(view==='online')return;const b=e.target.clos
  if(a==='deduction-help')return info('Rätselmodus','Drei Wörter sind bereits ausgewertet. Grün steht richtig, Gelb gehört an eine andere Stelle. Grau zeigt keinen weiteren Treffer. Genau ein Wort passt zu allen drei Zeilen. Du hast zwei Versuche. Ä, Ö, Ü und ẞ zählen einzeln.');
  if(a==='deduction-next'&&mode==='deduction'&&view==='game'&&puzzles.status(state.deduction)!=='playing')return openPuzzle();
  if(a==='deduction-stats'){filterMode='deduction';view='stats';render();return;}
+ if(view==='settings'&&['scale-reset','scale-down','scale-up'].includes(a))return changeScale(a);
  if(a==='pick-design'&&view==='settings'){
   const index=Number(b.dataset.index);
   if(!designs.allowed(state,index))return;
