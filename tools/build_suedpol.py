@@ -8,4 +8,4 @@ words['version']='de-2.5'
 for kind in ('solutions','accepted'):
     assert 'SÜDPOL' not in words[kind]['6']
     words[kind]['6'].append('SÜDPOL')
-(root/'data/words-de-2.5.js').write_text('/* Additive local dictionary update; historical packages remain frozen. */\nglobalThis.WORDS_DE_25 = '+json.dumps(words,ensure_ascii=False)+';\n')
+(root/'data/words-de-2.5.js').write_text('/* Additive local dictionary update; historical packages remain frozen. */\nglobalThis.WORDS_DE_25 = '+json.dumps(words,ensure_ascii=False)+';\n', encoding='utf-8', newline='\n')
